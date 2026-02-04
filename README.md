@@ -1,12 +1,9 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+ScriptChat
 
-# Run and deploy your AI Studio app
+Build a "script" of how LLMs should interact with each other then run it to see what they do.
 
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/drive/1X7tyVggLt_QK_oaVlq4Y4xOWSu1Hyaxl
+This app is intended for me to experiment with different LLMs'
+co-interactions in scripted scenarios.
 
 ## Run Locally
 
