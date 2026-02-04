@@ -1,0 +1,5 @@
+{
+  "name": "NodeGraph AI Chat",
+  "description": "A visual node-based AI chat application where conversation logic is defined by flow diagrams using Google Gemini models.",
+  "requestFramePermissions": []
+}
