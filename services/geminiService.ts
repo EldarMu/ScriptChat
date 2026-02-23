@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { ModelConfig } from "../types";
 
-// If in env with this included, use process.env.API_KEY.
+// For Google Provider, strictly adhere to using process.env.API_KEY.
 const SYSTEM_API_KEY = process.env.API_KEY;
 
 /**
@@ -39,13 +39,13 @@ export const generateCompletion = async (
 ): Promise<string> => {
 
   return withRetry(async () => {
-    // --- GOOGLE ---
-    if (config.provider === 'google' && !config.apiKey) {
+    // --- GOOGLE (GEMINI) ---
+    if (config.provider === 'google') {
       if (!SYSTEM_API_KEY) {
         throw new Error("Google API Key is missing from environment variables.");
       }
-      const keyToUse = SYSTEM_API_KEY ? SYSTEM_API_KEY : config.apiKey;
-      const ai = new GoogleGenAI({ apiKey: keyToUse });
+
+      const ai = new GoogleGenAI({ apiKey: SYSTEM_API_KEY });
 
       try {
         const response = await ai.models.generateContent({
@@ -53,6 +53,7 @@ export const generateCompletion = async (
           contents: prompt,
           config: {
             systemInstruction: systemInstruction,
+            // Temperature removed to ensure compatibility with all models
           },
         });
 
@@ -82,7 +83,7 @@ export const generateCompletion = async (
               { role: "system", content: systemInstruction || "You are a helpful assistant." },
               { role: "user", content: prompt }
             ],
-            // Config here is minimalistic lots of room to make more specific per model.
+            // Temperature removed to ensure compatibility with reasoning models (e.g. o1)
           })
         });
 
@@ -111,7 +112,6 @@ export const generateCompletion = async (
       }
 
       try {
-        // I can't tell if this is broken or just erroring out in AI Studio.
         const response = await fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: {
@@ -126,6 +126,7 @@ export const generateCompletion = async (
             messages: [
               { role: "user", content: prompt }
             ],
+            // Temperature removed
           })
         });
 

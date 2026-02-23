@@ -9,16 +9,18 @@ export interface ExecutionContext {
   userInput: string;
   updateNodeStatus: (nodeId: string, status: 'running' | 'completed' | 'error', output?: string) => void;
   appendMessage: (content: string, nodeId?: string, label?: string) => void;
+  logActivity: (nodeId: string, nodeLabel: string, step: 'input' | 'process' | 'output' | 'error', content: string, details?: any) => void;
 }
 
 export const executeScript = async (ctx: ExecutionContext) => {
-  const { nodes, edges, userInput, updateNodeStatus, appendMessage, modelConfigs } = ctx;
+  const { nodes, edges, userInput, updateNodeStatus, appendMessage, logActivity, modelConfigs } = ctx;
 
   // 1. Initialize execution state
   // We use a local map to track outputs during this run because React state updates are async
   const nodeOutputs: Record<string, string> = {};
   const completedNodes = new Set<string>();
-  const failedNodes = new Set<string>(); // Prevent infinite retry loops
+  // Prevent infinite retry loops
+  const failedNodes = new Set<string>();
 
   // Find Source Node
   const sourceNode = nodes.find((n) => n.type === 'input');
@@ -31,6 +33,7 @@ export const executeScript = async (ctx: ExecutionContext) => {
   nodeOutputs[sourceNode.id] = userInput;
   completedNodes.add(sourceNode.id);
   updateNodeStatus(sourceNode.id, 'completed', userInput);
+  logActivity(sourceNode.id, sourceNode.data.label || 'Input', 'output', userInput, { note: 'Initial User Input' });
 
   // Queue for Breadth-First-ish traversal or dependency resolution
   let somethingExecuted = true;
@@ -51,7 +54,7 @@ export const executeScript = async (ctx: ExecutionContext) => {
     });
 
     // Execute ready nodes
-    // Note: In a real complex engine, we'd run these in parallel.
+    // Note: In a real complex engine, we'd run these in parallel. 
     // Here we await sequentially or parallel-block to keep state management simple.
     for (const node of readyNodes) {
       somethingExecuted = true;
@@ -61,6 +64,7 @@ export const executeScript = async (ctx: ExecutionContext) => {
         const incomers = getIncomers(node, nodes, edges);
 
         // Combine inputs: Simple concatenation with newlines
+        // In the future, edges could carry types or labels to determine how to merge
         const combinedInput = incomers
           .map((inNode) => nodeOutputs[inNode.id])
           .join('\n\n---\n\n');
@@ -70,7 +74,9 @@ export const executeScript = async (ctx: ExecutionContext) => {
         if (node.type === 'output') {
           // Sink Node: Just pass through and display
           output = combinedInput;
+          logActivity(node.id, node.data.label, 'input', combinedInput, { source: 'Previous Nodes' });
           appendMessage(output, node.id, "Final Output");
+          logActivity(node.id, node.data.label, 'output', output, { note: 'Displayed to user' });
         } else {
           // AI Node (or default)
           const configId = node.data.configId;
@@ -82,8 +88,20 @@ export const executeScript = async (ctx: ExecutionContext) => {
 
           const systemPrompt = node.data.systemPrompt;
 
+          // Log Input
+          logActivity(node.id, node.data.label, 'input', combinedInput, {
+            systemPrompt,
+            model: config.name,
+            provider: config.provider
+          });
+
           // Call AI Service
           output = await generateCompletion(config, combinedInput, systemPrompt);
+
+          // Log Output
+          logActivity(node.id, node.data.label, 'output', output, {
+            model: config.model
+          });
 
           if (node.data.outputToChat) {
             appendMessage(output, node.id, node.data.label || "Intermediate");
@@ -103,6 +121,7 @@ export const executeScript = async (ctx: ExecutionContext) => {
 
         updateNodeStatus(node.id, 'error', error.message);
         appendMessage(`Error in ${node.data.label}: ${error.message}`, node.id, "Error");
+        logActivity(node.id, node.data.label, 'error', error.message);
       }
     }
   }

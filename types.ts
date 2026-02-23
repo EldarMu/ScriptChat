@@ -7,7 +7,8 @@ export interface ModelConfig {
   name: string;
   provider: Provider;
   model: string;
-  apiKey?: string; // Optional in type, but effectively handled by env for Google
+  // Optional in type, but effectively handled by env for Google
+  apiKey?: string;
   parameters?: Record<string, any>;
 }
 
@@ -34,7 +35,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp: number;
-  nodeId?: string; // If coming from a specific node
+  // If coming from a specific node
+  nodeId?: string;
   nodeLabel?: string;
 }
 
@@ -44,4 +46,28 @@ export interface ExecutionState {
   completedNodeIds: string[];
   errors: Record<string, string>;
   nodeOutputs: Record<string, string>;
+}
+
+// -- Logging Types --
+
+export interface LogEntry {
+  id: string;
+  nodeId: string;
+  nodeLabel: string;
+  step: 'input' | 'process' | 'output' | 'error';
+  content: string;
+  timestamp: number;
+  // For extra metadata like system prompt, config name, etc.
+  details?: Record<string, any>;
+}
+
+export interface ExecutionSession {
+  id: string;
+  scriptId: string;
+  scriptName: string;
+  startTime: number;
+  endTime?: number;
+  userPrompt: string;
+  status: 'running' | 'completed' | 'error';
+  logs: LogEntry[];
 }

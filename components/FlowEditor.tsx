@@ -145,6 +145,7 @@ const EditorInner: React.FC<FlowEditorProps> = ({ script, modelConfigs, onSave }
       position: { x: 300, y: 300 },
       data: {
         label: 'New AI Node',
+        // Default to first available or empty
         configId: modelConfigs[0]?.id || '',
         systemPrompt: 'You are a helpful assistant.',
         outputToChat: false,

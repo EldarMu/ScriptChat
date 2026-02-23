@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Layout, MessageSquare, Settings, Workflow, FolderOpen } from 'lucide-react';
+import { Layout, MessageSquare, Settings, Workflow, FolderOpen, ScrollText } from 'lucide-react';
 import { ChatInterface } from './components/ChatInterface';
 import { ConfigManager } from './components/ConfigManager';
 import { FlowEditor } from './components/FlowEditor';
 import { ScriptManager } from './components/ScriptManager';
-import { Script, ModelConfig, ChatMessage } from './types';
+import { LogViewer } from './components/LogViewer';
+import { Script, ModelConfig, ChatMessage, ExecutionSession, LogEntry } from './types';
 import { executeScript } from './services/engine';
-import { DEFAULT_MODEL_CONFIGS, INITIAL_SCRIPT } from './constants';
+import { DEFAULT_MODEL_CONFIGS, INITIAL_SCRIPTS } from './constants';
 import { v4 as uuidv4 } from 'uuid';
 
-type View = 'chat' | 'config' | 'editor' | 'scripts';
+type View = 'chat' | 'config' | 'editor' | 'scripts' | 'logs';
 
 const App: React.FC = () => {
   const [currentView, setCurrentView] = useState<View>('chat');
@@ -20,7 +21,7 @@ const App: React.FC = () => {
   // -- State Persistence --
   const [scripts, setScripts] = useState<Script[]>(() => {
     const saved = localStorage.getItem('app_scripts');
-    return saved ? JSON.parse(saved) : [INITIAL_SCRIPT];
+    return saved ? JSON.parse(saved) : INITIAL_SCRIPTS;
   });
 
   const [modelConfigs, setModelConfigs] = useState<ModelConfig[]>(() => {
@@ -31,6 +32,10 @@ const App: React.FC = () => {
   const [activeScriptId, setActiveScriptId] = useState<string>(scripts[0]?.id || '');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isExecuting, setIsExecuting] = useState(false);
+
+  // -- Logging State --
+  const [sessions, setSessions] = useState<ExecutionSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | undefined>();
 
   // -- Effects for Persistence --
   useEffect(() => {
@@ -86,6 +91,21 @@ const App: React.FC = () => {
       return;
     }
 
+    // Initialize Logging Session
+    const sessionId = uuidv4();
+    const newSession: ExecutionSession = {
+      id: sessionId,
+      scriptId: activeScript.id,
+      scriptName: activeScript.name,
+      startTime: Date.now(),
+      userPrompt: text,
+      status: 'running',
+      logs: []
+    };
+    setSessions(prev => [...prev, newSession]);
+    // Auto-select the new session
+    setActiveSessionId(sessionId);
+
     // Add User Message
     const userMsg: ChatMessage = {
       id: uuidv4(),
@@ -117,11 +137,49 @@ const App: React.FC = () => {
               nodeLabel: label
             }
           ]);
+        },
+        logActivity: (nodeId, nodeLabel, step, content, details) => {
+          setSessions(prev => prev.map(s => {
+            if (s.id === sessionId) {
+              const newLog: LogEntry = {
+                id: uuidv4(),
+                nodeId,
+                nodeLabel,
+                step,
+                content,
+                timestamp: Date.now(),
+                details
+              };
+              const isError = step === 'error';
+              return {
+                ...s,
+                status: isError ? 'error' : s.status,
+                logs: [...s.logs, newLog]
+              };
+            }
+            return s;
+          }));
         }
       });
+
+      // Mark session complete if no error
+      setSessions(prev => prev.map(s => {
+        if (s.id === sessionId && s.status !== 'error') {
+          return { ...s, status: 'completed', endTime: Date.now() };
+        }
+        return s;
+      }));
+
     } catch (e: any) {
       console.error(e);
       setMessages(prev => [...prev, { id: uuidv4(), role: 'system', content: `Execution Error: ${e.message}`, timestamp: Date.now() }]);
+
+      setSessions(prev => prev.map(s => {
+        if (s.id === sessionId) {
+          return { ...s, status: 'error', endTime: Date.now() };
+        }
+        return s;
+      }));
     } finally {
       setIsExecuting(false);
     }
@@ -129,7 +187,6 @@ const App: React.FC = () => {
 
   const handleResetChat = () => {
     // window.confirm is not supported in some embedded environments
-    // but I should have confirmation dialogs for destructive actions.
     setMessages([]);
   };
 
@@ -170,7 +227,8 @@ const App: React.FC = () => {
           throw new Error("Invalid script format");
         }
 
-        // Give a new ID to avoid collisions when importing.
+        // Give a new ID to avoid collisions, or allow user to overwrite?
+        // For safety in this MVP, we generate a new ID and append.
         importedScript.id = `script_${uuidv4()}`;
         importedScript.name = `${importedScript.name} (Imported)`;
         importedScript.lastModified = Date.now();
@@ -239,6 +297,14 @@ const App: React.FC = () => {
           </button>
 
           <button
+            onClick={() => setCurrentView('logs')}
+            className={`p-3 rounded-xl transition-all ${currentView === 'logs' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}`}
+            title="Execution Logs"
+          >
+            <ScrollText className="w-6 h-6" />
+          </button>
+
+          <button
             onClick={() => setCurrentView('config')}
             className={`p-3 rounded-xl transition-all ${currentView === 'config' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'}`}
             title="Model Settings"
@@ -274,6 +340,15 @@ const App: React.FC = () => {
             onImportScript={handleImportScript}
             onDeleteScript={handleDeleteScript}
             onNavigate={setCurrentView}
+          />
+        )}
+
+        {currentView === 'logs' && (
+          <LogViewer
+            sessions={sessions}
+            activeSessionId={activeSessionId}
+            onSelectSession={setActiveSessionId}
+            onClearLogs={() => setSessions([])}
           />
         )}
 
