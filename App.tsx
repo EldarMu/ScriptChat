@@ -21,12 +21,24 @@ const App: React.FC = () => {
   // -- State Persistence --
   const [scripts, setScripts] = useState<Script[]>(() => {
     const saved = localStorage.getItem('app_scripts');
-    return saved ? JSON.parse(saved) : INITIAL_SCRIPTS;
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const existingIds = new Set(parsed.map((s: Script) => s.id));
+      const missing = INITIAL_SCRIPTS.filter(s => !existingIds.has(s.id));
+      return [...parsed, ...missing];
+    }
+    return INITIAL_SCRIPTS;
   });
 
   const [modelConfigs, setModelConfigs] = useState<ModelConfig[]>(() => {
     const saved = localStorage.getItem('app_model_configs');
-    return saved ? JSON.parse(saved) : DEFAULT_MODEL_CONFIGS;
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const existingIds = new Set(parsed.map((c: ModelConfig) => c.id));
+      const missing = DEFAULT_MODEL_CONFIGS.filter(c => !existingIds.has(c.id));
+      return [...parsed, ...missing];
+    }
+    return DEFAULT_MODEL_CONFIGS;
   });
 
   const [activeScriptId, setActiveScriptId] = useState<string>(scripts[0]?.id || '');

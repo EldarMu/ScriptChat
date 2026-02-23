@@ -9,7 +9,12 @@ export interface ModelConfig {
   model: string;
   // Optional in type, but effectively handled by env for Google
   apiKey?: string;
-  parameters?: Record<string, any>;
+  temperature?: number;
+  maxTokens?: number;
+  topP?: number;
+  topK?: number;
+  responseFormat?: 'text' | 'json';
+  jsonSchema?: string; // Stringified JSON schema
 }
 
 export interface AINodeData {

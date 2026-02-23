@@ -10,7 +10,7 @@ export const DEFAULT_MODEL_CONFIGS: ModelConfig[] = [
     model: 'gemini-3-flash-preview',
     // User must input in ConfigManager
     apiKey: '',
-    parameters: {},
+    temperature: 1.0,
   },
   {
     id: 'config_gemini_pro',
@@ -18,7 +18,7 @@ export const DEFAULT_MODEL_CONFIGS: ModelConfig[] = [
     provider: 'google',
     model: 'gemini-3-pro-preview',
     apiKey: '',
-    parameters: {},
+    temperature: 1.0,
   },
   {
     id: 'config_gpt5',
@@ -28,7 +28,7 @@ export const DEFAULT_MODEL_CONFIGS: ModelConfig[] = [
     model: 'gpt-5-mini-2025-08-07',
     // User must input in ConfigManager
     apiKey: '',
-    parameters: {},
+    temperature: 1.0,
   },
   {
     id: 'config_claude_haiku',
@@ -38,7 +38,7 @@ export const DEFAULT_MODEL_CONFIGS: ModelConfig[] = [
     model: 'claude-haiku-4-5-20251001',
     // User must input in ConfigManager
     apiKey: '',
-    parameters: {},
+    temperature: 1.0,
   },
 ];
 
@@ -156,8 +156,31 @@ const ITERATIVE_REFINEMENT_SCRIPT: Script = {
   ]
 };
 
+const MULTI_MODEL_TEST_SCRIPT: Script = {
+  id: 'script_multi_model',
+  name: 'Multi-Model Arena',
+  lastModified: Date.now(),
+  nodes: [
+    { id: 'source', type: 'input', data: { label: 'User Prompt', configId: '', systemPrompt: '', outputToChat: false }, position: { x: 400, y: 50 } },
+    { id: 'ai_gemini', type: 'default', data: { label: 'Gemini', configId: 'config_gemini_flash', systemPrompt: 'You are Google Gemini. Answer concisely.', outputToChat: false }, position: { x: 100, y: 250 } },
+    { id: 'ai_chatgpt', type: 'default', data: { label: 'ChatGPT', configId: 'config_gpt5', systemPrompt: 'You are OpenAI ChatGPT. Answer concisely.', outputToChat: false }, position: { x: 400, y: 250 } },
+    { id: 'ai_claude', type: 'default', data: { label: 'Claude', configId: 'config_claude_haiku', systemPrompt: 'You are Anthropic Claude. Answer concisely.', outputToChat: false }, position: { x: 700, y: 250 } },
+    { id: 'sink', type: 'output', data: { label: 'Combined Output', configId: '', systemPrompt: '', outputToChat: true }, position: { x: 400, y: 500 } },
+  ],
+  edges: [
+    { id: 'e_s_g', source: 'source', target: 'ai_gemini' },
+    { id: 'e_s_gpt', source: 'source', target: 'ai_chatgpt' },
+    { id: 'e_s_c', source: 'source', target: 'ai_claude' },
+    { id: 'e_g_sink', source: 'ai_gemini', target: 'sink' },
+    { id: 'e_gpt_sink', source: 'ai_chatgpt', target: 'sink' },
+    { id: 'e_c_sink', source: 'ai_claude', target: 'sink' },
+  ]
+};
+
+
 export const INITIAL_SCRIPTS: Script[] = [
   BASIC_CHAT_SCRIPT,
   PANEL_OF_EXPERTS_SCRIPT,
-  ITERATIVE_REFINEMENT_SCRIPT
+  ITERATIVE_REFINEMENT_SCRIPT,
+  MULTI_MODEL_TEST_SCRIPT
 ];

@@ -48,13 +48,29 @@ export const generateCompletion = async (
       const ai = new GoogleGenAI({ apiKey: SYSTEM_API_KEY });
 
       try {
+        let geminiConfig: any = {
+          systemInstruction: systemInstruction,
+          temperature: config.temperature,
+          topP: config.topP,
+          topK: config.topK,
+          maxOutputTokens: config.maxTokens,
+        };
+
+        if (config.responseFormat === 'json') {
+          geminiConfig.responseMimeType = 'application/json';
+          if (config.jsonSchema) {
+            try {
+              geminiConfig.responseSchema = JSON.parse(config.jsonSchema);
+            } catch (e) {
+              console.warn("Invalid JSON schema provided for Gemini, proceeding without it.");
+            }
+          }
+        }
+
         const response = await ai.models.generateContent({
           model: config.model || 'gemini-3-flash-preview',
           contents: prompt,
-          config: {
-            systemInstruction: systemInstruction,
-            // Temperature removed to ensure compatibility with all models
-          },
+          config: geminiConfig,
         });
 
         return response.text || "";
@@ -66,25 +82,51 @@ export const generateCompletion = async (
 
     // --- OPENAI ---
     if (config.provider === 'openai') {
-      if (!config.apiKey) {
-        throw new Error("OpenAI API Key is missing. Please add it in the Configuration tab.");
+      const activeKey = config.apiKey || process.env.OPENAI_API_KEY;
+      if (!activeKey) {
+        throw new Error("OpenAI API Key is missing. Please add it in the Configuration tab or as an environment variable.");
       }
 
       try {
+        let openaiPayload: any = {
+          model: config.model || 'gpt-5-mini-2025-08-07',
+          messages: [
+            { role: "system", content: systemInstruction || "You are a helpful assistant." },
+            { role: "user", content: prompt }
+          ],
+          temperature: config.temperature,
+          top_p: config.topP,
+          max_tokens: config.maxTokens,
+        };
+
+        if (config.responseFormat === 'json') {
+          if (config.jsonSchema) {
+            try {
+              const schemaObj = JSON.parse(config.jsonSchema);
+              openaiPayload.response_format = {
+                type: 'json_schema',
+                json_schema: {
+                  name: "structured_output",
+                  strict: true,
+                  schema: schemaObj
+                }
+              };
+            } catch (e) {
+              console.warn("Invalid JSON schema provided for OpenAI, falling back to json_object.", e);
+              openaiPayload.response_format = { type: 'json_object' };
+            }
+          } else {
+            openaiPayload.response_format = { type: 'json_object' };
+          }
+        }
+
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Authorization': `Bearer ${config.apiKey}`
+            'Authorization': `Bearer ${activeKey}`
           },
-          body: JSON.stringify({
-            model: config.model || 'gpt-5-mini-2025-08-07',
-            messages: [
-              { role: "system", content: systemInstruction || "You are a helpful assistant." },
-              { role: "user", content: prompt }
-            ],
-            // Temperature removed to ensure compatibility with reasoning models (e.g. o1)
-          })
+          body: JSON.stringify(openaiPayload)
         });
 
         if (!response.ok) {
@@ -107,26 +149,37 @@ export const generateCompletion = async (
 
     // --- ANTHROPIC ---
     if (config.provider === 'anthropic') {
-      if (!config.apiKey) {
-        throw new Error("Anthropic API Key is missing. Please add it in the Configuration tab.");
+      const activeKey = config.apiKey || process.env.ANTHROPIC_API_KEY;
+      if (!activeKey) {
+        throw new Error("Anthropic API Key is missing. Please add it in the Configuration tab or as an environment variable.");
       }
 
       try {
-        const response = await fetch('https://api.anthropic.com/v1/messages', {
+        if (config.responseFormat === 'json') {
+          prompt += '\n\nPlease provide your response in raw JSON format.';
+          if (config.jsonSchema) {
+            prompt += ` Adhere exactly to this JSON schema:\n${config.jsonSchema}`;
+          }
+        }
+
+        const response = await fetch('/api/anthropic/v1/messages', {
           method: 'POST',
           headers: {
-            'x-api-key': config.apiKey,
+            'x-api-key': activeKey,
             'anthropic-version': '2023-06-01',
             'content-type': 'application/json',
+            'anthropic-dangerous-direct-browser-access': 'true',
           },
           body: JSON.stringify({
             model: config.model || 'claude-haiku-4-5-20251001',
-            max_tokens: 1024,
+            max_tokens: config.maxTokens || 4096, // Anthropic requires max_tokens
+            temperature: config.temperature,
+            top_p: config.topP,
+            top_k: config.topK,
             system: systemInstruction,
             messages: [
               { role: "user", content: prompt }
             ],
-            // Temperature removed
           })
         });
 

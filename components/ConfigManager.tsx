@@ -21,7 +21,7 @@ export const ConfigManager: React.FC<ConfigManagerProps> = ({ configs, onSaveCon
       provider: '' as any,
       model: '',
       apiKey: '',
-      parameters: {},
+      temperature: 1.0,
     };
     setLocalConfigs([...localConfigs, newConfig]);
   };
@@ -115,13 +115,96 @@ export const ConfigManager: React.FC<ConfigManagerProps> = ({ configs, onSaveCon
                   <Key className="w-3 h-3 mr-1" /> API Key
                 </label>
                 <Input
-                  disabled={config.provider === 'google'}
-                  value={config.provider === 'google' ? "Managed by Environment" : config.apiKey || ''}
+                  disabled={
+                    (config.provider === 'google' && !!process.env.GEMINI_API_KEY) ||
+                    (config.provider === 'openai' && !!process.env.OPENAI_API_KEY) ||
+                    (config.provider === 'anthropic' && !!process.env.ANTHROPIC_API_KEY)
+                  }
+                  value={
+                    (config.provider === 'google' && !!process.env.GEMINI_API_KEY) ||
+                      (config.provider === 'openai' && !!process.env.OPENAI_API_KEY) ||
+                      (config.provider === 'anthropic' && !!process.env.ANTHROPIC_API_KEY)
+                      ? "Managed by Environment"
+                      : config.apiKey || ''
+                  }
                   onChange={(e) => handleUpdate(config.id, 'apiKey', e.target.value)}
-                  type={config.provider === 'google' ? "text" : "password"}
-                  className={config.provider === 'google' ? "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 italic" : ""}
+                  type={
+                    (config.provider === 'google' && !!process.env.GEMINI_API_KEY) ||
+                      (config.provider === 'openai' && !!process.env.OPENAI_API_KEY) ||
+                      (config.provider === 'anthropic' && !!process.env.ANTHROPIC_API_KEY)
+                      ? "text"
+                      : "password"
+                  }
+                  className={
+                    (config.provider === 'google' && !!process.env.GEMINI_API_KEY) ||
+                      (config.provider === 'openai' && !!process.env.OPENAI_API_KEY) ||
+                      (config.provider === 'anthropic' && !!process.env.ANTHROPIC_API_KEY)
+                      ? "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 italic"
+                      : ""
+                  }
                   placeholder={config.provider === 'openai' ? "sk-..." : "sk-ant-..."}
                 />
+              </div>
+
+              {/* Common API Parameters */}
+              <div className="lg:col-span-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Temperature</label>
+                  <Input
+                    type="number" step="0.1" min="0" max="2"
+                    value={config.temperature ?? 1.0}
+                    onChange={(e) => handleUpdate(config.id, 'temperature', parseFloat(e.target.value))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Top P</label>
+                  <Input
+                    type="number" step="0.05" min="0" max="1"
+                    value={config.topP ?? ''} placeholder="Default"
+                    onChange={(e) => handleUpdate(config.id, 'topP', e.target.value ? parseFloat(e.target.value) : undefined)}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Top K</label>
+                  <Input
+                    type="number" step="1" min="1"
+                    value={config.topK ?? ''} placeholder="Default"
+                    onChange={(e) => handleUpdate(config.id, 'topK', e.target.value ? parseInt(e.target.value, 10) : undefined)}
+                    disabled={config.provider === 'openai'}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Max Tokens</label>
+                  <Input
+                    type="number" step="1" min="1"
+                    value={config.maxTokens ?? ''} placeholder="Default"
+                    onChange={(e) => handleUpdate(config.id, 'maxTokens', e.target.value ? parseInt(e.target.value, 10) : undefined)}
+                  />
+                </div>
+              </div>
+
+              <div className="lg:col-span-12 mt-2">
+                <div className="flex items-center gap-2 mb-2">
+                  <input
+                    type="checkbox"
+                    id={`jsonMode-${config.id}`}
+                    checked={config.responseFormat === 'json'}
+                    onChange={(e) => handleUpdate(config.id, 'responseFormat', e.target.checked ? 'json' : 'text')}
+                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:bg-slate-700 dark:border-slate-600"
+                  />
+                  <label htmlFor={`jsonMode-${config.id}`} className="text-sm font-semibold text-slate-700 dark:text-slate-300">Enable JSON Mode</label>
+                </div>
+                {config.responseFormat === 'json' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">JSON Schema (Optional)</label>
+                    <textarea
+                      value={config.jsonSchema || ''}
+                      onChange={(e) => handleUpdate(config.id, 'jsonSchema', e.target.value)}
+                      placeholder='{"type": "object", "properties": {...}}'
+                      className="w-full min-h-[100px] text-xs font-mono p-2 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="lg:col-span-12 flex justify-end">
